@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>三个 Python 爬虫小练习 · wsirui</title>
+<meta name="description" content="用 requests + lxml 写的三个入门爬虫：批量下载壁纸、抓取小说章节、搜索下载音乐。附完整源码与运行方法。">
+<meta name="theme-color" content="#f6f4ee">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%231d1f23'/%3E%3Ctext x='32' y='45' font-family='Georgia,serif' font-size='38' text-anchor='middle' fill='%23fff'%3EW%3C/text%3E%3C/svg%3E">
+<style>
+*,*::before,*::after{box-sizing:border-box}
+:root{
+  --bg:#f6f4ee;
+  --bg-2:#efebe1;
+  --ink:#1d1f23;
+  --muted:#6c6a63;
+  --line:#ddd8cb;
+  --card:#fffdf8;
+  --accent:#2563eb;
+  --accent-2:#1d4ed8;
+  --warm:#f4b740;
+  --radius:16px;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei","Hiragino Sans GB",sans-serif;
+  --serif:"Noto Serif SC","Source Han Serif SC","Songti SC","STSong","SimSun",Georgia,serif;
+  --mono:"JetBrains Mono","Fira Code","Cascadia Code","SF Mono",Consolas,"Courier New",monospace;
+}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:16px;line-height:1.7;overflow-x:hidden;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}
+::selection{background:var(--warm);color:#111}
+a{color:inherit}
+button{font-family:inherit}
+code{font-family:var(--mono);font-size:.86em;background:rgba(29,31,35,.055);border:1px solid rgba(29,31,35,.07);padding:1px 6px;border-radius:5px}
+
+/* Header */
+.topbar{position:sticky;top:0;z-index:60;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px max(24px,calc((100vw - 1120px) / 2));background:rgba(246,244,238,.82);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid transparent;transition:background .2s ease,border-color .2s ease}
+.topbar.scrolled{background:rgba(246,244,238,.93);border-color:var(--line)}
+.brand{display:inline-flex;align-items:center;gap:10px;font-weight:700;font-size:14.5px;text-decoration:none;letter-spacing:.01em;white-space:nowrap}
+.brand-mark{display:grid;place-items:center;width:30px;height:30px;border-radius:9px;background:var(--ink);color:#fff;font-family:var(--serif);font-size:19px;font-weight:700;line-height:1;box-shadow:inset 0 -2px 0 rgba(255,255,255,.12)}
+.brand-text em{font-style:normal;color:#aaa598;margin:0 2px}
+.nav{display:flex;align-items:center;gap:6px}
+.nav a{padding:7px 11px;border-radius:8px;font-size:13.5px;font-weight:600;color:var(--muted);text-decoration:none;transition:.15s}
+.nav a:hover{color:var(--ink);background:rgba(0,0,0,.045)}
+.nav .nav-gh{color:#fff;background:var(--ink);padding:8px 13px}
+.nav .nav-gh:hover{background:#000;color:#fff}
+
+/* Buttons */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:11px 19px;border-radius:999px;font-size:14px;font-weight:600;text-decoration:none;border:1px solid transparent;transition:transform .18s ease,background .18s ease,border-color .18s ease}
+.btn-primary{background:var(--ink);color:#fff}
+.btn-primary:hover{background:#000;transform:translateY(-1px)}
+.btn-ghost{background:rgba(255,255,255,.55);border-color:var(--line);color:var(--ink)}
+.btn-ghost:hover{background:#fff;border-color:#c9c2b1}
+
+/* Hero */
+.hero{position:relative;isolation:isolate;max-width:1120px;margin:0 auto;padding:88px 24px 70px;text-align:center;background:radial-gradient(420px 360px at 88% 6%,rgba(244,183,64,.30),transparent 70%) no-repeat}
+.hero::before{content:"";position:absolute;z-index:-1;inset:0 0 auto;height:560px;background-image:radial-gradient(rgba(29,31,35,.09) 1px,transparent 1px);background-size:24px 24px;-webkit-mask-image:radial-gradient(ellipse 66% 72% at 50% 32%,#000 32%,transparent 78%);mask-image:radial-gradient(ellipse 66% 72% at 50% 32%,#000 32%,transparent 78%);pointer-events:none}
+.eyebrow{margin:0;color:var(--accent);font-size:11.5px;font-weight:700;letter-spacing:.2em}
+h1{font-family:var(--serif);font-size:clamp(34px,5.6vw,62px);line-height:1.18;font-weight:700;letter-spacing:.01em;margin:20px 0 0}
+h1 .hl{background:linear-gradient(transparent 64%,rgba(244,183,64,.58) 64%,rgba(244,183,64,.58) 92%,transparent 92%);padding:0 2px}
+.lede{max-width:640px;margin:22px auto 0;color:var(--muted);font-size:17px}
+.lede code{font-size:13px;color:#3b3e45}
+.hero-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:11px;margin-top:30px}
+.chips{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;list-style:none;margin:34px 0 0;padding:0}
+.chips li{padding:6px 12px;border:1px solid var(--line);border-radius:999px;background:rgba(255,253,248,.65);color:var(--muted);font-size:12.5px}
+
+/* Sections */
+.wrap{max-width:1120px;margin:0 auto;padding:64px 24px}
+section[id]{scroll-margin-top:78px}
+.sec-head{display:flex;align-items:flex-end;justify-content:space-between;gap:28px;margin-bottom:28px}
+.kicker{margin:0;color:var(--accent);font-size:11px;font-weight:700;letter-spacing:.18em}
+h2{font-family:var(--serif);font-size:clamp(26px,3.2vw,38px);line-height:1.25;letter-spacing:.01em;margin:8px 0 0}
+.sec-desc{max-width:390px;margin:0;color:var(--muted);font-size:14.5px}
+
+/* Cards */
+.cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+.card{display:flex;flex-direction:column;padding:24px 22px 20px;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:0 1px 0 rgba(40,32,16,.02);transition:transform .22s ease,box-shadow .22s ease,border-color .22s ease}
+.card:hover{transform:translateY(-4px);border-color:#cbc4b2;box-shadow:0 22px 40px -28px rgba(40,32,16,.38)}
+.card-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}
+.card-icon{display:grid;place-items:center;width:46px;height:46px;border-radius:13px;background:var(--bg-2);font-size:23px;line-height:1}
+.card-type{padding:4px 9px;border:1px solid var(--line);border-radius:999px;background:#fff;color:var(--muted);font-size:11px;letter-spacing:.06em}
+.card h3{font-family:var(--serif);font-size:21px;line-height:1.35;font-weight:700;margin:0 0 8px}
+.card h3 .ext{color:#a9a394;font-family:var(--mono);font-size:.72em;font-weight:400;letter-spacing:0}
+.card-desc{margin:0 0 16px;color:var(--muted);font-size:14px}
+.points{list-style:none;margin:0 0 18px;padding:0;display:grid;gap:8px;color:#474a50;font-size:13px}
+.points li{display:flex;gap:9px;align-items:flex-start}
+.points li::before{content:"→";color:var(--accent);font-weight:700;flex:none}
+.card-foot{margin-top:auto;padding-top:16px;border-top:1px dashed var(--line);display:flex;flex-direction:column;gap:12px}
+.output{display:flex;align-items:center;gap:8px;min-width:0;color:var(--muted);font-size:12px}
+.output .tag{flex:none}
+.output span{min-width:0;padding:3px 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);font-family:var(--mono);font-size:11.5px;overflow-wrap:anywhere}
+.card-actions{display:flex;gap:8px}
+.btn-mini{flex:1;display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:9px 12px;border:1px solid var(--line);border-radius:9px;background:#fff;color:var(--ink);font-size:13px;font-weight:600;text-decoration:none;cursor:pointer;transition:.15s}
+.btn-mini:hover{border-color:#bfb8a6;background:#fbfaf7}
+.btn-mini.primary{background:var(--ink);color:#fff;border-color:var(--ink)}
+.btn-mini.primary:hover{background:#000;color:#fff}
+
+/* Quick start */
+.start-grid{display:grid;grid-template-columns:1fr 1.05fr;gap:30px;align-items:start}
+.steps{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+.steps li{display:flex;gap:16px;padding:20px 2px;border-bottom:1px solid var(--line)}
+.step-no{flex:none;width:32px;font-family:var(--serif);font-size:30px;font-weight:700;font-style:italic;line-height:1;color:var(--accent)}
+.steps h3{margin:0 0 4px;font-size:16px}
+.steps p{margin:0;color:var(--muted);font-size:13.5px}
+.terminal{border:1px solid #222831;border-radius:14px;overflow:hidden;background:#111418;color:#e6edf3;box-shadow:0 26px 50px -30px rgba(0,0,0,.55)}
+.term-bar{display:flex;align-items:center;gap:6px;padding:11px 14px;background:#171b21;border-bottom:1px solid #232a33}
+.term-bar span{width:10px;height:10px;border-radius:50%;background:#3a4250}
+.term-bar span:nth-child(1){background:#ff5f57}
+.term-bar span:nth-child(2){background:#febc2e}
+.term-bar span:nth-child(3){background:#28c840}
+.term-bar em{margin-left:8px;color:#8a94a3;font-style:normal;font-family:var(--mono);font-size:11px}
+.term-body{margin:0;padding:20px 18px;font-family:var(--mono);font-size:13px;line-height:1.9;white-space:pre-wrap;word-break:break-word;color:#dbe3ee}
+.t-prompt{color:#7ee787;user-select:none}
+
+/* Notes */
+.notes-grid{display:grid;grid-template-columns:1.2fr .8fr;gap:30px;align-items:start}
+.note-list{list-style:none;margin:0;padding:0}
+.note-list li{padding:18px 0;border-bottom:1px solid var(--line);color:#474a50;font-size:14.5px}
+.note-list li:first-child{padding-top:0}
+.note-list strong{display:block;margin-bottom:3px;color:var(--ink);font-size:15px}
+.repo-card{padding:22px;border:1px solid var(--line);border-radius:var(--radius);background:var(--card)}
+.repo-card h3{font-family:var(--serif);font-size:18px;margin:0 0 10px}
+.repo-card a{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 0;border-top:1px solid var(--line);font-family:var(--mono);font-size:12.5px;text-decoration:none;color:var(--ink)}
+.repo-card a:hover{color:var(--accent)}
+.repo-card a span{font-family:var(--sans);font-size:11.5px;color:var(--muted)}
+.repo-card .repo-all{padding-top:14px;font-family:var(--sans);font-size:13.5px;font-weight:600;color:var(--accent)}
+
+/* Footer */
+.footer{max-width:1120px;margin:16px auto 0;padding:30px 24px 46px;border-top:1px solid var(--line);color:var(--muted);font-size:12.5px;text-align:center}
+.footer p{margin:4px 0}
+.footer a{text-decoration:none;color:var(--muted)}
+.footer a:hover{color:var(--ink)}
+.footer .dot{margin:0 8px;color:#c5bfae}
+
+/* Modal */
+.modal{position:fixed;inset:0;z-index:100;display:none;align-items:center;justify-content:center;padding:22px}
+.modal.open{display:flex}
+.modal-backdrop{position:absolute;inset:0;background:rgba(20,18,14,.55);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);animation:fade .18s ease}
+.modal-panel{position:relative;display:flex;flex-direction:column;width:min(920px,100%);max-height:min(86vh,860px);overflow:hidden;border:1px solid #2a313b;border-radius:15px;background:#0f1216;box-shadow:0 40px 100px -20px rgba(0,0,0,.6);animation:pop .2s ease}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+@keyframes pop{from{opacity:0;transform:translateY(10px) scale(.985)}to{opacity:1;transform:none}}
+.modal-head{display:flex;align-items:center;gap:12px;min-height:52px;padding:12px 14px;background:#14181e;border-bottom:1px solid #232a34}
+.modal-dots{display:flex;flex:none;gap:6px}
+.modal-dots i{width:9px;height:9px;border-radius:50%;background:#333c48}
+.modal-dots i:nth-child(1){background:#ff5f57}
+.modal-dots i:nth-child(2){background:#febc2e}
+.modal-dots i:nth-child(3){background:#28c840}
+.modal-title{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#e6edf3;font-family:var(--mono);font-size:13px}
+.modal-actions{display:flex;align-items:center;flex:none;gap:8px;margin-left:auto}
+.modal-btn{display:inline-flex;align-items:center;gap:6px;padding:7px 11px;border:1px solid #2c3440;border-radius:8px;background:#1a2028;color:#cfd8e3;font-size:12px;font-weight:600;text-decoration:none;cursor:pointer;transition:.15s}
+.modal-btn:hover{border-color:#46505f;background:#202833;color:#fff}
+.modal-btn.copied{border-color:#2ea043;color:#7ee787}
+.modal-icon{display:grid;place-items:center;width:30px;height:30px;border:1px solid transparent;border-radius:8px;background:transparent;color:#8a94a3;font-size:15px;cursor:pointer}
+.modal-icon:hover{background:#1a2028;color:#fff}
+.modal-sub{display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;padding:9px 16px;background:#11151a;border-bottom:1px solid #1d232b;color:#8a94a3;font-size:11.5px}
+.modal-sub b{color:#b6c0cc;font-family:var(--mono);font-weight:600;font-size:11px}
+.modal-body{overflow:auto;padding:18px 20px 24px;background:#0f1216}
+.modal-body::-webkit-scrollbar{width:10px;height:10px}
+.modal-body::-webkit-scrollbar-thumb{border:2px solid #0f1216;border-radius:6px;background:#2a3340}
+pre.code{margin:0;font-family:var(--mono);font-size:12.8px;line-height:1.75;white-space:pre;tab-size:4;-moz-tab-size:4;color:#d7e0ea}
+pre.code .c-kw{color:#ff7b72}
+pre.code .c-str{color:#a5d6ff}
+pre.code .c-com{color:#8b949e;font-style:italic}
+pre.code .c-num{color:#79c0ff}
+
+@media (max-width: 960px){
+  .cards{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .start-grid,.notes-grid{grid-template-columns:1fr}
+  .sec-head{flex-direction:column;align-items:flex-start;gap:10px}
+}
+@media (max-width: 720px){
+  .cards{grid-template-columns:1fr}
+  .topbar{padding:12px 16px}
+  .nav a:not(.nav-gh){display:none}
+  .hero{padding:64px 18px 48px}
+  .wrap{padding:44px 18px}
+  .footer{padding:26px 18px 38px}
+}
+@media (max-width: 640px){
+  .modal{padding:10px}
+  .modal-panel{max-height:92vh}
+  .modal-dots{display:none}
+  .modal-title{font-size:12px}
+  .modal-btn{padding:6px 8px}
+  .modal-body{padding:14px}
+  pre.code{font-size:12px}
+}
+@media (max-width: 400px){
+  .brand-text{display:none}
+}
+@media (prefers-reduced-motion: reduce){
+  html{scroll-behavior:auto}
+  *,*::before,*::after{animation-duration:.01ms !important;transition-duration:.01ms !important}
+}
+</style>
+</head>
+<body>
+
+<header class="topbar" id="topbar">
+  <a class="brand" href="#top" aria-label="回到顶部">
+    <span class="brand-mark">W</span>
+    <span class="brand-text">wsirui <em>·</em> 爬虫小站</span>
+  </a>
+  <nav class="nav" aria-label="主导航">
+    <a href="#scripts">脚本</a>
+    <a href="#start">运行</a>
+    <a href="#notes">说明</a>
+    <a class="nav-gh" href="https://github.com/wsirui180-coder/wsirui" target="_blank" rel="noopener">GitHub ↗</a>
+  </nav>
+</header>
+
+<main id="top">
+  <section class="hero">
+    <p class="eyebrow">PYTHON SCRAPING · 学习笔记</p>
+    <h1>三个爬虫小练习，<br>把网页内容<span class="hl">搬回本地</span></h1>
+    <p class="lede">用 <code>requests</code> 发请求、<code>lxml</code> 写 XPath，从壁纸、小说到音乐，走一遍「抓取 → 解析 → 保存」的完整流程。代码很短，适合刚学完 Python 基础、想动手试试的你。</p>
+    <div class="hero-actions">
+      <a class="btn btn-primary" href="#scripts">看看三个脚本 <span aria-hidden="true">↓</span></a>
+      <a class="btn btn-ghost" href="https://github.com/wsirui180-coder/wsirui" target="_blank" rel="noopener">GitHub 仓库 ↗</a>
+    </div>
+    <ul class="chips" aria-label="技术栈">
+      <li>requests</li>
+      <li>lxml / XPath</li>
+      <li>3 个单文件脚本</li>
+      <li>纯本地运行</li>
+    </ul>
+  </section>
+
+  <section class="wrap" id="scripts">
+    <div class="sec-head">
+      <div>
+        <p class="kicker">01 / SCRIPTS</p>
+        <h2>三个能跑的小脚本</h2>
+      </div>
+      <p class="sec-desc">每个脚本只解决一件事。点「查看代码」可以读完整源码，复制到本地改几行就能用。</p>
+    </div>
+    <div class="cards" id="cards"></div>
+  </section>
+
+  <section class="wrap" id="start">
+    <div class="sec-head">
+      <div>
+        <p class="kicker">02 / QUICK START</p>
+        <h2>怎么跑起来</h2>
+      </div>
+      <p class="sec-desc">装好 Python 后，在仓库目录里执行下面几步。结果会保存在当前目录。</p>
+    </div>
+    <div class="start-grid">
+      <ol class="steps">
+        <li>
+          <span class="step-no">1</span>
+          <div>
+            <h3>安装依赖</h3>
+            <p>只需要 requests 和 lxml 两个第三方库。</p>
+          </div>
+        </li>
+        <li>
+          <span class="step-no">2</span>
+          <div>
+            <h3>准备输出目录</h3>
+            <p>壁纸脚本会写入 <code>imgs/</code>，运行前先建好这个文件夹。</p>
+          </div>
+        </li>
+        <li>
+          <span class="step-no">3</span>
+          <div>
+            <h3>运行脚本</h3>
+            <p>把 <code>python 文件名.py</code> 逐个执行，下载结果就在旁边。</p>
+          </div>
+        </li>
+      </ol>
+      <div class="terminal" aria-label="终端命令示例">
+        <div class="term-bar"><span></span><span></span><span></span><em>bash</em></div>
+        <pre class="term-body"><span class="t-prompt">$</span> pip install -r requirements.txt
+<span class="t-prompt">$</span> mkdir imgs
+<span class="t-prompt">$</span> python 批量爬取壁纸.py
+<span class="t-prompt">$</span> python 小说下载.py
+<span class="t-prompt">$</span> python 音乐下载.py</pre>
+      </div>
+    </div>
+  </section>
+
+  <section class="wrap" id="notes">
+    <div class="sec-head">
+      <div>
+        <p class="kicker">03 / NOTES</p>
+        <h2>几点说明</h2>
+      </div>
+      <p class="sec-desc">这是学习时写下的原始版本，以跑通流程为主，没有做工程化改造。</p>
+    </div>
+    <div class="notes-grid">
+      <ul class="note-list">
+        <li><strong>页面结构会变。</strong>目标网站改版后，XPath 需要跟着调整。</li>
+        <li><strong>别请求太快。</strong>控制请求频率，避免给对方服务器添负担。</li>
+        <li><strong>注意版权。</strong>下载内容版权归原作者所有，仅供学习交流，请勿商用或二次传播。</li>
+        <li><strong>原始写法。</strong>没有做异常处理、重试、限速等加固，适合阅读和练习。</li>
+      </ul>
+      <div class="repo-card">
+        <h3>仓库里还有</h3>
+        <a href="https://github.com/wsirui180-coder/wsirui/blob/main/README.md" target="_blank" rel="noopener">README.md <span>项目说明</span></a>
+        <a href="https://github.com/wsirui180-coder/wsirui/blob/main/requirements.txt" target="_blank" rel="noopener">requirements.txt <span>依赖列表</span></a>
+        <a href="https://github.com/wsirui180-coder/wsirui/blob/main/.gitignore" target="_blank" rel="noopener">.gitignore <span>忽略下载结果</span></a>
+        <a class="repo-all" href="https://github.com/wsirui180-coder/wsirui" target="_blank" rel="noopener">去 GitHub 看完整仓库 ↗</a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="footer">
+  <p>© 2026 wsirui180-coder · 仅供学习交流</p>
+  <p><a href="https://github.com/wsirui180-coder/wsirui" target="_blank" rel="noopener">GitHub 仓库</a><span class="dot">·</span><a href="#top">回到顶部 ↑</a></p>
+</footer>
+
+<div class="modal" id="modal" aria-hidden="true">
+  <div class="modal-backdrop" data-close></div>
+  <div class="modal-panel" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal-head">
+      <span class="modal-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+      <span class="modal-title" id="modalTitle"></span>
+      <div class="modal-actions">
+        <button class="modal-btn" id="copyBtn" type="button">复制代码</button>
+        <a class="modal-btn" id="ghLink" target="_blank" rel="noopener">GitHub ↗</a>
+        <button class="modal-icon" id="closeBtn" type="button" aria-label="关闭">✕</button>
+      </div>
+    </div>
+    <div class="modal-sub" id="modalSub"></div>
+    <div class="modal-body"><pre class="code" id="modalCode"></pre></div>
+  </div>
+</div>
+
+<script>
+'use strict';
+
+const REPO = 'https://github.com/wsirui180-coder/wsirui';
+const SCRIPTS = [{"file":"批量爬取壁纸.py","icon":"🖼️","type":"图片下载","desc":"打开壁纸站首页，用 XPath 找出所有壁纸图，逐张请求并保存到本地。","points":["从首页 HTML 里定位目标 <img> 标签","取出每张图的 src 和 alt","用 alt 当文件名保存为 PNG"],"output":"imgs/<图片名>.png","title":"批量爬取壁纸","code":"'''\n需求：爬取批量壁纸\n'''\n#\nfrom lxml import etree\nimport requests\n# 定义请求网址\nurl = \"https://bizhi1.com/\"\n# 定义请求头\nh = {\n    \"user-agent\":\"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/147.0.0.0 Safari/537.36\"\n}\n# 发请求\nres = requests.get(url=url,headers=h)\n# print(type(res.text)) # 返回的是整个页面的完整内容，需要从中提取目标的图片的内容\n# 完整的html源码，\n# 将返回的所有html转为html节点类型\nhtmldata = etree.HTML(res.text)\n# 提取网页上所有的img标签\nimgs = htmldata.xpath('//img[@class=\"attachment-post-thumbnail size-post-thumbnail spc wp-post-image\"]')\n# print(imgs) # 更加精确重要中间的图片\n# 循环上面的每个img\nfor i in imgs:\n    # 继续提取网址，提取图片名称  [url1]  [url2] [url3]\n    imgurl = i.xpath('./@src')[0] # src对应的就是网址\n    imgname = i.xpath('./@alt')[0] # 对应的就是名字\n    # 通过网址下载图片\n    # print(imgurl) # 需要再次发送请求，再with open()\n    resimg = requests.get(url=imgurl,headers=h)\n    # with open保存了  imgs文件夹就叫这个名字自己创好\n    with open(f\"imgs/{imgname}.png\",\"wb\") as f:\n        f.write(resimg.content)\nprint(\"下载完毕\")\n'''\n1.用xpath定位目标的img标签，返回的标签在一个列表里 ，[很多个img]\n2.循环列表，找到每张图\n    提取每个图的名字 网址\n3.根据网站发请求，\n4.with open()保存    \n'''\n\n\n\n\n\n\n"},{"file":"小说下载.py","icon":"📖","type":"文本下载","desc":"抓取小说目录页，拼出章节链接，请求正文后逐行写入 txt 文件。","points":["从目录页提取每章的链接","每章请求一次，h1 作为章节名","正文按行写入 <章节名>.txt"],"output":"<章节标题>.txt","title":"小说下载","code":"\nimport requests\nfrom lxml import etree # 提取标签的\n\n\n# 提取十章，发10次请求，找到10个url\nurl = \"https://www.diandingnnn.cc/ddk6500/\" # 所有章节的请求网址\nh = {\n    'user-agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36'\n}\nres = requests.get(url=url,headers=h)\n# print(res.text) # 提取源码里面a标签的href网址\ndata = etree.HTML(res.text)\n# data找xpath的a标签\n# 目标内容没有名字，就逐层往上找，通过唯一的祖先来确定\naurl = data.xpath('//div[@class=\"listmain\"]//dd/a/@href')\n# 返回的前12章的最后12章，提取的从第一章开始，从列表中抽取真正从第一章开始的内容\n# print(aurl[12:22]) #\ncount = 1 # 提示当前第几章\nfor i in aurl[0:1]: # 这里就是1-10章的内容\n    print(f\"当前提取第{count}章\")\n    # print(i) # i只有后半截，需要每个进行拼接\n    #  https://www.diandingnnn.cc/ddk6500/4121230.html\n    wzurl = \"https://www.diandingnnn.cc\"+i\n    # 上面拿到了每个章节的完整网站，每个章节都要发请求\n    detailres = requests.get(url=wzurl,headers=h)\n    # print(detailres)\n    # 每一章的响应内容\n    dataildata = etree.HTML(detailres.text)\n    # 提取每个章节标题 h1\n    title = dataildata.xpath('//h1/text()')[0]\n    # 提取正文\n    zwdata = data.xpath('//div[@id=\"content\"]/text()')\n    zwdata = dataildata.xpath('//div[@id=\"content\"]/text()')\n    # print(zwdata)\n    # 循环每个章节的列表文字，with  open\n    for j in zwdata:\n        # print(j) # j就是每一句话\n        # with open 每一句话  每个文档的文件名，就用章节名\n        with open(f\"{title}.txt\",\"a\",encoding=\"utf-8\") as f:\n            f.write(j+\"\\n\")\n    count = count + 1 # 提示内容每循环一次就递增\n\n\n# os自动创建文件夹的功能，后面再用\n'''\n总结：\n1.多章先找多章url\n2.循环每个url,拼接每个完整的网站\n    每个章节发请求\n    后面的代码就和第一章的提取方式一模一样\n漫画网站可验证成果：http://whcybg.com/read/239/9064/1.html    \n'''\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n"},{"file":"音乐下载.py","icon":"🎵","type":"音频下载","desc":"在音乐站搜索歌曲，拿到详情页里的 play_id，再用它换取音频地址下载。","points":["提取歌名和歌曲详情页链接","从详情页源码中取出 play_id","POST 接口换取下载地址并保存"],"output":"<歌名>.mp3","title":"音乐下载","code":"# 整个项目25行爬vip\nimport requests\n# 导入xpath工具\nfrom lxml import etree\nimport json\n# 网址  一级页面拿所有歌曲的a标签，网址，所有歌曲详情页的网址\nurl = \"https://www.gequbao.com/s/%E5%91%A8%E6%9D%B0%E4%BC%A6\"\n# 请求头\n# 定义请求头，模拟浏览器访问\nheaders = {\n    \"user-agent\": \"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/135.0.0.0 Safari/537.36\",\n}\n# 发请求\nres = requests.get(url=url, headers=headers)\n# print(res.text) 字符串类型转为html标签\ndata = etree.HTML(res.text)\n# 找a标签xpath  类名叫col-9 col-md-8每个div就是每首歌\ninfo = data.xpath('//div[@class=\"col-9 col-md-8\"]') # [112]\n# print(len(info)) # 每首歌都要提取歌名，歌手，a标签链接\n#循环上面每首歌列表\nfor i in info[0:3]:\n    # 提取歌名\n    title = i.xpath('.//span/text()')[0]\n    # 清除两边空格\n    title = title.strip()\n    print(f\"正在下载{title}这首歌\")\n    # i就是当前每个div\n    # 先找链接\n    aurl = i.xpath('./a/@href')[0]\n    # 详情页网址：https://www.gequbao.com/music/39466\n    # a的半截网址：\n    # 拼接完整详情页网址\n    zwurl = \"https://www.gequbao.com\"+aurl\n    '''\n    # 找到真正这首歌的下载网址\n    # 每首歌详情页 play-url就能找到返回的下载地址\n    # post请求：更安全一点，携带数据发请求，数据，不会直接暴露在url上，\n    # 下载歌曲的请求网址都一样，携带每首歌不同的id值\n    # 找唯一id来源\n    # 这一个就是id的来源 ： https://www.gequbao.com/music/8475848\n    '''\n    zwdata = requests.get(url=zwurl,headers=headers)\n    # print(zwdata.text) # 提取id 源码里面替换为引号\n    resdata = zwdata.text.replace('\\\\u0022','\"')\n    # 通过唯一性来分割两份\n    news = resdata.split('\"play_id\":\"')[1] # 所有源码分成两块，0和1的索引，id应该右边1的那块\n    # 继续用\"来分割，第一个内容索引为0就是最干净的id\n    pid = news.split('\"')[0]\n    # print(pid)\n    # playurl网址就是下载地址\n    # 就可以携带这个唯一id去发请求下载了 发post请求\n    # 使用id\n    data = {\n        \"id\":pid\n    }\n    u = \"https://www.gequbao.com/api/play-url\"\n    gequ = requests.post(url=u,headers=headers,data=data)\n    # print(gequ.text) # 看响应结果，里面有音乐的下载地址\n    # 返回的json就用json库转为字典\n    gequdata = json.loads(gequ.text)\n    # 可以提取url了\n    musicurl = gequdata[\"data\"][\"url\"]\n    # 请求并保存\n    mures = requests.get(url=musicurl,headers=headers)\n    # with  open保存\n    with open(f\"{title}.mp3\",\"wb\") as f:\n        f.write(mures.content)\n\n\n\n# 30行不到\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n"}];
+const KEYWORDS = 'False|None|True|and|as|assert|async|await|break|class|continue|def|del|elif|else|except|finally|for|from|global|if|import|in|is|lambda|nonlocal|not|or|pass|raise|return|try|while|with|yield';
+
+function escapeHtml(value) {
+  return String(value).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+function repoBlob(file) {
+  return REPO + '/blob/main/' + encodeURIComponent(file);
+}
+
+function highlight(code) {
+  const source = escapeHtml(code);
+  const re = new RegExp(
+    '(#[^\\n]*)' +
+    '|("""[\\s\\S]*?"""|\'\'\'[\\s\\S]*?\'\'\'|"(?:\\\\.|[^"\\\\])*"|\'(?:\\\\.|[^\'\\\\])*\')' +
+    '|\\b(' + KEYWORDS + ')\\b' +
+    '|\\b(\\d+(?:\\.\\d+)?)\\b',
+    'g'
+  );
+  return source.replace(re, function (match, comment, string, keyword, number) {
+    if (comment) return '<span class="c-com">' + comment + '</span>';
+    if (string) return '<span class="c-str">' + string + '</span>';
+    if (keyword) return '<span class="c-kw">' + keyword + '</span>';
+    if (number) return '<span class="c-num">' + number + '</span>';
+    return match;
+  });
+}
+
+const cardsEl = document.getElementById('cards');
+cardsEl.innerHTML = SCRIPTS.map(function (s, i) {
+  return '<article class="card">' +
+    '<div class="card-top">' +
+      '<span class="card-icon" aria-hidden="true">' + s.icon + '</span>' +
+      '<span class="card-type">' + escapeHtml(s.type) + '</span>' +
+    '</div>' +
+    '<h3>' + escapeHtml(s.title) + '<span class="ext">.py</span></h3>' +
+    '<p class="card-desc">' + escapeHtml(s.desc) + '</p>' +
+    '<ul class="points">' + s.points.map(function (p) { return '<li>' + escapeHtml(p) + '</li>'; }).join('') + '</ul>' +
+    '<div class="card-foot">' +
+      '<div class="output"><span class="tag">输出 →</span><span>' + escapeHtml(s.output) + '</span></div>' +
+      '<div class="card-actions">' +
+        '<button class="btn-mini primary" type="button" data-open="' + i + '">查看代码</button>' +
+        '<a class="btn-mini" href="' + repoBlob(s.file) + '" target="_blank" rel="noopener">GitHub ↗</a>' +
+      '</div>' +
+    '</div>' +
+  '</article>';
+}).join('');
+
+/* Modal */
+let current = -1;
+const modal = document.getElementById('modal');
+const modalTitle = document.getElementById('modalTitle');
+const modalSub = document.getElementById('modalSub');
+const modalCode = document.getElementById('modalCode');
+const copyBtn = document.getElementById('copyBtn');
+const ghLink = document.getElementById('ghLink');
+const closeBtn = document.getElementById('closeBtn');
+
+function openModal(index) {
+  const s = SCRIPTS[index];
+  if (!s) return;
+  current = index;
+  const lines = s.code.split('\n').length;
+  modalTitle.textContent = s.file;
+  ghLink.href = repoBlob(s.file);
+  modalSub.innerHTML = '<span><b>' + escapeHtml(s.type) + '</b></span>' +
+    '<span>' + lines + ' 行</span>' +
+    '<span>输出：<b>' + escapeHtml(s.output) + '</b></span>' +
+    '<span>依赖：requests · lxml</span>';
+  modalCode.innerHTML = highlight(s.code);
+  copyBtn.textContent = '复制代码';
+  copyBtn.classList.remove('copied');
+  modal.classList.add('open');
+  modal.setAttribute('aria-hidden', 'false');
+  document.body.style.overflow = 'hidden';
+  closeBtn.focus();
+}
+
+function closeModal() {
+  if (!modal.classList.contains('open')) return;
+  modal.classList.remove('open');
+  modal.setAttribute('aria-hidden', 'true');
+  document.body.style.overflow = '';
+  current = -1;
+}
+
+cardsEl.addEventListener('click', function (e) {
+  const btn = e.target.closest('[data-open]');
+  if (btn) openModal(Number(btn.getAttribute('data-open')));
+});
+
+modal.addEventListener('click', function (e) {
+  if (e.target.closest('[data-close]') || e.target.closest('#closeBtn')) closeModal();
+});
+
+document.addEventListener('keydown', function (e) {
+  if (e.key === 'Escape' && modal.classList.contains('open')) closeModal();
+});
+
+function legacyCopy(text) {
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.top = '-1000px';
+    document.body.appendChild(ta);
+    ta.select();
+    const ok = document.execCommand('copy');
+    ta.remove();
+    return ok;
+  } catch (err) {
+    return false;
+  }
+}
+
+copyBtn.addEventListener('click', async function () {
+  if (current < 0) return;
+  const text = SCRIPTS[current].code;
+  let ok = true;
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch (err) {
+    ok = legacyCopy(text);
+  }
+  copyBtn.textContent = ok ? '已复制 ✓' : '复制失败';
+  copyBtn.classList.toggle('copied', ok);
+  setTimeout(function () {
+    copyBtn.textContent = '复制代码';
+    copyBtn.classList.remove('copied');
+  }, 1600);
+});
+
+/* Sticky header border */
+const topbar = document.getElementById('topbar');
+function onScroll() {
+  topbar.classList.toggle('scrolled', window.scrollY > 8);
+}
+window.addEventListener('scroll', onScroll, { passive: true });
+onScroll();
+</script>
+</body>
+</html>
