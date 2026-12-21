@@ -5,6 +5,8 @@
 
 > 🌐 在线展示页（GitHub Pages）：<https://wsirui180-coder.github.io/wsirui/>
 
+![网站预览](docs/preview.png)
+
 ## 文件说明
 
 | 文件 | 抓取内容 | 运行结果 |
