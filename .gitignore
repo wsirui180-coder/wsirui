@@ -1,0 +1,19 @@
+# 脚本运行时生成的下载结果（不要提交）
+imgs/
+*.mp3
+
+# 小说正文输出
+*.txt
+!requirements.txt
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# 系统 / 编辑器
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
